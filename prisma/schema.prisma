@@ -1,0 +1,101 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+// ═══════════════════════════════════════════════
+// ENUMS
+// ═══════════════════════════════════════════════
+
+// Tipos de programación: transfer, visita, circuito, excursión
+enum ScheduleType {
+  TRANSFER
+  VISIT
+  CIRCUIT
+  EXCURSION
+}
+
+// Tipos de cambio en una modificación
+enum ChangeType {
+  PASSENGER_COUNT // cambio de cantidad de pasajeros
+  START_TIME // cambio de hora de inicio
+  SCHEDULE // cambio de programación
+  VEHICLE // cambio de carro
+  DRIVER // cambio de chofer
+}
+
+// ═══════════════════════════════════════════════
+// MODELS (Adaptado a snake_case en BD)
+// ═══════════════════════════════════════════════
+
+model TransportRequest {
+  id                  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupCode           String       @map("group_code") @db.Text
+  originCountry       String       @map("origin_country") @db.Text
+  passengerCount      Int          @map("passenger_count")
+  date                DateTime     @db.Date
+  startTime           DateTime     @map("start_time") @db.Time()
+  scheduleType        ScheduleType @map("schedule_type")
+  scheduleDescription String?      @map("schedule_description") @db.Text
+  delayTime           Float?       @map("delay_time")
+  kmToTravel          Float?       @map("km_to_travel")
+  pickupLocation      String?      @map("pickup_location") @db.Text
+
+  routeSheets   RouteSheet[]
+  modifications Modification[]
+
+  @@index([date])
+  @@index([groupCode])
+  @@index([scheduleType])
+  @@map("transport_requests")
+}
+
+model RouteSheet {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  date      DateTime  @db.Date
+  kmStart   Float     @map("km_start")
+  kmEnd     Float?    @map("km_end")
+  startTime DateTime  @map("start_time") @db.Time()
+  endTime   DateTime? @map("end_time") @db.Time()
+
+  driverId  String  @map("driver_id") @db.Uuid
+  vehicleId String  @map("vehicle_id") @db.Uuid
+  copilotId String? @map("copilot_id") @db.Uuid
+
+  request   TransportRequest @relation(fields: [requestId], references: [id])
+  requestId String           @map("request_id") @db.Uuid
+
+  @@index([date])
+  @@index([driverId])
+  @@index([vehicleId])
+  @@index([requestId])
+  @@index([copilotId])
+  @@map("route_sheets")
+}
+
+model Modification {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  date       DateTime   @default(now())
+  changeType ChangeType @map("change_type")
+  newValue   String     @map("new_value") @db.Text
+
+  vehicleId String? @map("vehicle_id") @db.Uuid
+  driverId  String? @map("driver_id") @db.Uuid
+
+  request   TransportRequest @relation(fields: [requestId], references: [id])
+  requestId String           @map("request_id") @db.Uuid
+
+  @@index([requestId])
+  @@index([changeType])
+  @@map("modifications")
+}
